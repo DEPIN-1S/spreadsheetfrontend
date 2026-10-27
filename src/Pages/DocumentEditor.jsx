@@ -13,7 +13,7 @@ import { BsPaintBucket, BsSortAlphaDown, BsSortAlphaDownAlt, BsFilter, BsWhatsap
 import { BiStrikethrough, BiArrowToLeft, BiArrowToRight } from "react-icons/bi";
 import { TbMathFunction } from "react-icons/tb";
 import apiClient from "../api/apiClient";
-import { getMediaUrl } from "../utils/media";
+import { getMediaUrl, loadImageForPdf } from "../utils/media";
 import { IMAGE_FILE_ACCEPT, uploadErrorText } from "../utils/prepareImageFile";
 import { uploadMediaFiles } from "../utils/uploadMedia";
 import SheetImage from "../Components/SheetImage";
@@ -1958,28 +1958,6 @@ export default function DocumentEditor({ docName, setActivePath, returnPath, isN
             const imagesToDraw = {};
             const rowBackgrounds = {}; // To store computed row colors for PDF
 
-            const fetchImageAndDimensions = async (url) => {
-                try {
-                    const response = await fetch(url);
-                    const blob = await response.blob();
-                    const base64 = await new Promise((resolve) => {
-                        const reader = new FileReader();
-                        reader.onloadend = () => resolve(reader.result);
-                        reader.readAsDataURL(blob);
-                    });
-                    const dimensions = await new Promise((resolve) => {
-                        const img = new Image();
-                        img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
-                        img.onerror = () => resolve({ width: 1, height: 1 });
-                        img.src = base64;
-                    });
-                    return { base64, ...dimensions };
-                } catch (e) {
-                    console.error("Failed to load image", e);
-                    return null;
-                }
-            };
-
             const hexToRgb = (hex) => {
                 if (!hex || hex === 'transparent') return null;
                 const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -2068,11 +2046,8 @@ export default function DocumentEditor({ docName, setActivePath, returnPath, isN
                             if (Array.isArray(imgs) && imgs.length > 0) {
                                 const imgDataArray = [];
                                 for (const img of imgs) {
-                                    let imgUrl = img.url;
-                                    if (!imgUrl.startsWith('http')) {
-                                        imgUrl = getMediaUrl(imgUrl);
-                                    }
-                                    const imgData = await fetchImageAndDimensions(imgUrl);
+                                    const imgPath = typeof img === "string" ? img : (img?.url || img?.fileUrl || "");
+                                    const imgData = await loadImageForPdf(imgPath);
                                     if (imgData && imgData.base64) {
                                         imgDataArray.push(imgData);
                                     }
