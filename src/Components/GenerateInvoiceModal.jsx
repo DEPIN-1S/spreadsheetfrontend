@@ -5,6 +5,8 @@ import apiClient from '../api/apiClient';
 import { parseGstPercent } from '../utils/gst';
 import { printInvoiceWithTitle, formatDateDMY, toDateInputValue, isDateColumn } from '../utils/invoicePdfHelper';
 import { getMediaUrl } from '../utils/media';
+import AutoResizeTextarea from './AutoResizeTextarea';
+import ShifaBottomRow from './ShifaBottomRow';
 
 const ProductImage = ({ imgSrc, prod, setPreviewProduct }) => {
     const [status, setStatus] = useState('loading');
@@ -42,7 +44,7 @@ const ProductImage = ({ imgSrc, prod, setPreviewProduct }) => {
     );
 };
 
-export default function GenerateInvoiceModal({ isOpen, onClose, business, party: propParty, template: propTemplate, onSaveInvoice, existingInvoices = [], editingInvoice = null }) {
+export default function GenerateInvoiceModal({ isOpen, onClose, business, party: propParty, template: propTemplate, onSaveInvoice, existingInvoices = [], editingInvoice = null, isShifaClinic = false }) {
     const resolvedFullData = (() => {
         if (!editingInvoice) return null;
         let data = editingInvoice.fullData;
@@ -278,10 +280,11 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
     const isWholesale = template?.isProductBased;
 
     // visible columns state for the settings dropdown
+    const displayCols = isShifaClinic ? ['Product Name', 'Qty', 'Instruction'] : cols;
     const initialCols = {
         slNo: true,
     };
-    cols.forEach(c => initialCols[c] = true);
+    displayCols.forEach(c => initialCols[c] = true);
 
     const getCalculatingColumn = () => {
         if (template && template.isProductBased === false && grandTotalColumn) return grandTotalColumn;
@@ -295,9 +298,9 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
     useEffect(() => {
         // Reset columns if business changes
         const newCols = { slNo: true };
-        cols.forEach(c => newCols[c] = true);
+        displayCols.forEach(c => newCols[c] = true);
         setVisibleColumns(newCols);
-    }, [template]);
+    }, [template, isShifaClinic]);
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -319,6 +322,7 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
         totalNo: '', saleValue: '', schDiscGiven: '', cashDisc: '',
         totalGst: '', grossAmt: '', disAmt: '', addlChg: '', rOff: '', grandTotal: ''
     });
+    const [diagnosis, setDiagnosis] = useState(() => resolvedFullData?.diagnosis || editingInvoice?.diagnosis || '');
 
     useEffect(() => {
         if (isOpen) {
@@ -378,6 +382,7 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                     setSelectedSeals([]);
                 }
                 setPaymentMethod(resolvedFullData?.paymentMethod || editingInvoice.paymentMethod || 'Cash');
+                setDiagnosis(resolvedFullData?.diagnosis || editingInvoice.diagnosis || '');
             } else {
                 setInvoiceNo(getNextInvoiceNo());
                 setInvoiceDate(todayIso);
@@ -388,6 +393,7 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                 });
                 setSelectedSeals([]);
                 setPaymentMethod('');
+                setDiagnosis('');
             }
         }
     }, [isOpen, editingInvoice]);
@@ -454,7 +460,7 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                 try {
                     const targetIds = (sheetsToFetchCacheRef.current || []).map(s => s.id).filter(Boolean);
                     const sheetIdsParam = targetIds.length > 0 && targetIds.length < 30 ? targetIds.join(',') : '';
-                    
+
                     const res = await apiClient.get(`/sheets/products/search?q=${encodeURIComponent(value.trim())}${sheetIdsParam ? `&sheetIds=${sheetIdsParam}` : ''}`);
                     const results = res.data?.data || [];
 
@@ -710,7 +716,10 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                     template: template,
                     business: business,
                     party: party,
-                    date: invoiceDate
+                    date: invoiceDate,
+                    ...(isShifaClinic
+                        ? { diagnosis, hideDiagnosis: !String(diagnosis || '').trim() }
+                        : (diagnosis ? { diagnosis } : {}))
                 }
             };
             if (onSaveInvoice) onSaveInvoice(newInvoice, !!editingInvoice);
@@ -769,11 +778,23 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                             min-width: 0 !important;
                             width: 100% !important;
                         }
-                        #business-invoice-print-area input {
+                        #business-invoice-print-area input,
+                        #business-invoice-print-area textarea {
                             border: none !important;
                             background: transparent !important;
                             box-shadow: none !important;
                             color: #000 !important;
+                            resize: none !important;
+                            overflow: hidden !important;
+                        }
+                        #business-invoice-print-area textarea::placeholder {
+                            color: transparent !important;
+                        }
+                        #business-invoice-print-area .shifa-diagnosis-empty {
+                            display: none !important;
+                        }
+                        #business-invoice-print-area .shifa-seals-expand {
+                            grid-column: span 12 / span 12 !important;
                         }
                         .no-print {
                             display: none !important;
@@ -787,9 +808,15 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                 <div className="px-6 py-4 bg-gray-900 text-white flex items-center justify-between no-print border-b border-gray-800">
                     <div className="flex items-center gap-2">
                         <span className="px-2.5 py-0.5 bg-indigo-600 text-xs font-bold rounded uppercase tracking-wider">
-                            {editingInvoice ? 'Edit Saved Invoice' : 'Tax Invoice'}
+                            {isShifaClinic
+                                ? (editingInvoice ? 'Edit Saved Prescription' : 'Prescription')
+                                : (editingInvoice ? 'Edit Saved Invoice' : 'Tax Invoice')}
                         </span>
-                        <h3 className="text-base font-semibold">{template?.name || business.name} {editingInvoice ? `(${editingInvoice.invoiceNo || ''})` : 'Format'}</h3>
+                        <h3 className="text-base font-semibold">
+                            {isShifaClinic
+                                ? (editingInvoice?.invoiceNo || invoiceNo || template?.name || business.name)
+                                : `${template?.name || business.name} ${editingInvoice ? `(${editingInvoice.invoiceNo || ''})` : 'Format'}`}
+                        </h3>
                     </div>
                     <div className="flex items-center gap-3">
 
@@ -829,10 +856,12 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                                             <input type="checkbox" checked={visibleColumns.slNo || false} onChange={() => toggleColumn('slNo')} className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
                                             <span className="font-medium text-gray-700">Sl No.</span>
                                         </label>
-                                        {cols.filter(col => col !== calcCol).map(col => (
+                                        {displayCols.filter(col => col !== calcCol).map(col => (
                                             <label key={col} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 p-1 rounded">
                                                 <input type="checkbox" checked={visibleColumns[col] || false} onChange={() => toggleColumn(col)} className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-                                                <span className="font-medium text-gray-700">{col}</span>
+                                                <span className="font-medium text-gray-700">
+                                                    {isShifaClinic ? (col === 'Product Name' ? 'Medicine Name' : col === 'Instruction' ? 'Advice / Instruction' : col) : col}
+                                                </span>
                                             </label>
                                         ))}
                                     </div>
@@ -855,11 +884,11 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                         <div className="grid grid-cols-12 border-b-2 border-black">
 
                             {/* Left Box: Seller */}
-                            <div className="col-span-5 border-r-2 border-black p-2.5 space-y-1.5">
-                                <div className="flex items-center gap-2 mb-2">
-                                    {business.logo && <img src={business.logo} alt="Logo" className="h-12 object-contain" />}
+                            <div className={`${isShifaClinic ? 'col-span-6 flex flex-col justify-center border-r' : 'col-span-5 border-r-2'} border-black p-2.5 space-y-1.5`}>
+                                <div className={`flex items-center ${isShifaClinic ? 'gap-1 justify-start' : 'gap-2'} mb-2`}>
+                                    {business.logo && <img src={business.logo} alt="Logo" className="h-12 object-contain block" />}
                                     {template?.showBusinessName !== false && (
-                                        <span className="font-extrabold text-lg">{business.name}</span>
+                                        <span className={isShifaClinic ? 'font-semibold text-2xl leading-none pt-[1px]' : 'font-extrabold text-lg'}>{business.name}</span>
                                     )}
                                     {template?.isB2B && (
                                         <span className="border border-black px-1.5 py-0.5 text-[15px] font-bold tracking-wide ">B 2 B</span>
@@ -890,63 +919,71 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                                     })({ business })}
                                     {(!business.additionalData || business.additionalData.length === 0) && (
                                         <React.Fragment>
-                                            <div className="text-[11px] leading-tight text-gray-900 pt-0.5">SH1, Kilimanoor, Thiruvananthapuram, Kerala - 695601</div>
-                                            <div className="text-[11px] pt-1"><b>Email ID :</b> rxpharma27@gmail.com</div>
-                                            <div className="text-[11px]"><b>GST No :</b> 32ACAFM5688A1ZH</div>
-                                            <div className="text-[11px] leading-tight pt-0.5">
-                                                <b>DL No :</b> RLF20KL2026002461 , RLF21KL2026002472
+                                            <div className="text-[11px] leading-tight text-gray-900 pt-0.5">
+                                                {isShifaClinic ? 'SH1, Mahadevesharam, Kilimanoor, Thiruvananthapuram - 695601' : 'SH1, Kilimanoor, Thiruvananthapuram, Kerala - 695601'}
                                             </div>
+                                            <div className="text-[11px] pt-1"><b>Email ID :</b> {isShifaClinic ? 'shifaclinic789@gmail.com' : 'rxpharma27@gmail.com'}</div>
+                                            {!isShifaClinic && (
+                                                <React.Fragment>
+                                                    <div className="text-[11px]"><b>GST No :</b> 32ACAFM5688A1ZH</div>
+                                                    <div className="text-[11px] leading-tight pt-0.5">
+                                                        <b>DL No :</b> RLF20KL2026002461 , RLF21KL2026002472
+                                                    </div>
+                                                </React.Fragment>
+                                            )}
                                         </React.Fragment>
                                     )}
                                 </div>
                             </div>
 
                             {/* Middle Box: Invoice Info */}
-                            <div className="col-span-3 border-r-2 border-black p-2.5 flex flex-col justify-between">
-                                <div>
-                                    <div className="text-center font-black text-[11px] underline uppercase tracking-wide">TAX INVOICE </div>
-                                    <div className="space-y-1 text-[11px] mt-2">
-                                        <div><b>Inv No. :</b> {invoiceNo}</div>
-                                        <div className="flex items-center gap-1"><b>Inv. Date :</b> <span className="relative">{formatDateDMY(invoiceDate)}<input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} onFocus={(e) => e.target.showPicker && e.target.showPicker()} className="absolute left-0 top-0 w-full h-full opacity-0 cursor-pointer" /></span></div>
-                                        <div><b>Inv. Time :</b> {formattedInvTime}</div>
+                            {!isShifaClinic && (
+                                <div className="col-span-3 border-r-2 border-black p-2.5 flex flex-col justify-between">
+                                    <div>
+                                        <div className="text-center font-black text-[11px] underline uppercase tracking-wide">TAX INVOICE </div>
+                                        <div className="space-y-1 text-[11px] mt-2">
+                                            <div><b>Inv No. :</b> {invoiceNo}</div>
+                                            <div className="flex items-center gap-1"><b>Inv. Date :</b> <span className="relative">{formatDateDMY(invoiceDate)}<input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} onFocus={(e) => e.target.showPicker && e.target.showPicker()} className="absolute left-0 top-0 w-full h-full opacity-0 cursor-pointer" /></span></div>
+                                            <div><b>Inv. Time :</b> {formattedInvTime}</div>
+                                        </div>
                                     </div>
-                                </div>
 
-                                <div className="mt-3">
-                                    {paymentMethod ? (
-                                        <div className="flex items-center gap-2">
-                                            <span
-                                                onClick={() => setIsPaymentModalOpen(true)}
-                                                className="bg-white text-black font-bold px-2.5 py-0.5 text-xs tracking-wider uppercase inline-block border-2 border-black cursor-pointer hover:bg-gray-50"
-                                                title="Click to change payment method"
-                                            >
-                                                {paymentMethod}
-                                            </span>
+                                    <div className="mt-3">
+                                        {paymentMethod ? (
+                                            <div className="flex items-center gap-2">
+                                                <span
+                                                    onClick={() => setIsPaymentModalOpen(true)}
+                                                    className="bg-white text-black font-bold px-2.5 py-0.5 text-xs tracking-wider uppercase inline-block border-2 border-black cursor-pointer hover:bg-gray-50"
+                                                    title="Click to change payment method"
+                                                >
+                                                    {paymentMethod}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setIsPaymentModalOpen(true)}
+                                                    className="no-print inline-flex items-center gap-1 text-[10px] text-indigo-600 hover:text-indigo-800 font-bold bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded border border-indigo-200 transition-colors shadow-xs cursor-pointer"
+                                                >
+                                                    <FiEdit2 size={10} /> Change
+                                                </button>
+                                            </div>
+                                        ) : (
                                             <button
                                                 type="button"
                                                 onClick={() => setIsPaymentModalOpen(true)}
-                                                className="no-print inline-flex items-center gap-1 text-[10px] text-indigo-600 hover:text-indigo-800 font-bold bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded border border-indigo-200 transition-colors shadow-xs cursor-pointer"
+                                                className="no-print inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-[10px] font-bold rounded-lg border border-indigo-200 transition-colors shadow-xs cursor-pointer"
                                             >
-                                                <FiEdit2 size={10} /> Change
+                                                <FiPlus size={11} /> Select Payment Method
                                             </button>
-                                        </div>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsPaymentModalOpen(true)}
-                                            className="no-print inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-[10px] font-bold rounded-lg border border-indigo-200 transition-colors shadow-xs cursor-pointer"
-                                        >
-                                            <FiPlus size={11} /> Select Payment Method
-                                        </button>
-                                    )}
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
                             {/* Right Box: Buyer / Customer */}
-                            <div className="col-span-4 p-2.5 space-y-1 text-[11px] flex flex-col justify-between">
+                            <div className={`${isShifaClinic ? 'col-span-6' : 'col-span-4'} p-2.5 space-y-1 text-[11px] flex flex-col justify-between`}>
                                 <div className="space-y-1.5">
                                     <div className="text-center font-black text-[11px] underline uppercase tracking-wide text-black">
-                                        Customer Details
+                                        {isShifaClinic ? 'Patient Details' : 'Customer Details'}
                                     </div>
                                     <div className="text-gray-800 leading-tight">
                                         <b>Name : </b>
@@ -1015,13 +1052,13 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                                             <span>{party.email}</span>
                                         </div>
                                     )}
-                                    {(party?.dlNo || party?.dl) && (
+                                    {!isShifaClinic && (party?.dlNo || party?.dl) && (
                                         <div className="text-gray-800 leading-tight">
                                             <b>DL No : </b>
                                             <span>{party?.dlNo || party?.dl}</span>
                                         </div>
                                     )}
-                                    {(party?.gstinNo || party?.gstin) && (
+                                    {!isShifaClinic && (party?.gstinNo || party?.gstin) && (
                                         <div className="text-gray-800 leading-tight">
                                             <b>GSTIN : </b>
                                             <span>{party?.gstinNo || party?.gstin}</span>
@@ -1103,12 +1140,24 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
 
                         {/* 2. Items Table */}
                         <div className="w-full border-b-2 border-black overflow-visible">
-                            <table className="w-full text-left border-collapse min-w-[700px]">
+                            <table className={`w-full text-left border-collapse min-w-[700px] ${isShifaClinic ? 'table-fixed' : ''}`}>
                                 <thead>
-                                    <tr className="bg-gray-100 border-b border-black text-[10px] font-extrabold uppercase tracking-tight text-black">
-                                        {visibleColumns.slNo && <th className="border-r border-black py-1 px-1 text-center w-8">SL.</th>}
-                                        {cols.map(col => (
-                                            visibleColumns[col] && <th key={col} className={`border-r border-black py-1 px-1 text-center ${col === 'Product Name' ? 'w-[35%]' : ''}`}>{col.toUpperCase() === "DISCOUNT" ? "DISCOUNT %" : col.toUpperCase() === "GST" ? "GST %" : col}</th>
+                                    <tr className={`bg-gray-100 ${isShifaClinic ? 'border-b-2' : 'border-b'} border-black text-[10px] font-extrabold uppercase tracking-tight text-black`}>
+                                        {visibleColumns.slNo && <th className={`${isShifaClinic ? 'border-r w-[6%]' : 'border-r w-8'} border-black py-1 px-1 text-center`}>SL.</th>}
+                                        {displayCols.map(col => (
+                                            visibleColumns[col] && (
+                                                <th
+                                                    key={col}
+                                                    className={`border-r border-black py-1 px-1 text-center ${isShifaClinic
+                                                        ? (col === 'Product Name' ? 'w-[35%]' : col === 'Qty' ? 'w-[9%]' : col === 'Instruction' ? 'w-[50%] border-r-0' : '')
+                                                        : (col === 'Product Name' ? 'w-[35%]' : col === 'Instruction' ? 'w-[32%]' : '')
+                                                        }`}
+                                                >
+                                                    {isShifaClinic
+                                                        ? (col === 'Product Name' ? 'Medicine Name' : col === 'Instruction' ? 'Advice / Instruction' : col)
+                                                        : (col.toUpperCase() === "DISCOUNT" ? "DISCOUNT %" : col.toUpperCase() === "GST" ? "GST %" : col)}
+                                                </th>
+                                            )
                                         ))}
                                     </tr>
                                 </thead>
@@ -1116,15 +1165,29 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                                     {items.map((item, index) => (
                                         <tr key={item.id} className="hover:bg-gray-50/80 transition-colors group">
                                             {visibleColumns.slNo && (
-                                                <td className="border-r border-black py-1 px-1 text-center font-bold relative w-8">
+                                                <td className={`${isShifaClinic ? 'border-r w-[6%]' : 'border-r w-8'} border-black py-1 px-1 text-center font-bold relative`}>
                                                     <span>{index + 1}</span>
                                                     <button onClick={() => removeRow(item.id)} className="absolute right-0.5 top-1/2 -translate-y-1/2 text-red-400 hover:text-red-600 p-0.5 hover:bg-red-50 rounded transition-colors no-print cursor-pointer" title="Delete Row"><FiTrash2 size={12} /></button>
                                                 </td>
                                             )}
-                                            {cols.map(col => (
+                                            {displayCols.map(col => (
                                                 visibleColumns[col] && (
-                                                    <td key={col} className="border-r border-black py-0 px-1 text-center font-mono relative">
-                                                        {col === 'Product Name' ? (
+                                                    <td
+                                                        key={col}
+                                                        className={`${isShifaClinic && col === 'Instruction' ? '' : 'border-r border-black'
+                                                            } ${col === 'Instruction'
+                                                                ? `py-1 px-1.5 text-left font-sans align-top ${isShifaClinic ? 'w-[50%]' : ''}`
+                                                                : `py-0 px-1 text-center font-mono ${isShifaClinic ? (col === 'Product Name' ? 'w-[35%]' : col === 'Qty' ? 'w-[9%]' : '') : ''}`
+                                                            } relative`}
+                                                    >
+                                                        {col === 'Instruction' ? (
+                                                            <AutoResizeTextarea
+                                                                value={item.Instruction ?? item.instruction ?? ''}
+                                                                onChange={(e) => handleItemChange(item.id, 'Instruction', e.target.value)}
+                                                                placeholder="Type advice/instruction..."
+                                                                className="w-full bg-transparent border border-dashed border-gray-300 focus:border-indigo-400 rounded px-1.5 py-0.5 outline-none text-[10px] font-sans text-black min-h-[24px] leading-snug block"
+                                                            />
+                                                        ) : col === 'Product Name' ? (
                                                             <div className="relative w-full h-full">
                                                                 <textarea
                                                                     rows={2}
@@ -1219,174 +1282,181 @@ export default function GenerateInvoiceModal({ isOpen, onClose, business, party:
                             </table>
                         </div>
                         {/* 4. Calculation Grid */}
-                        <div className="grid grid-cols-12 border-b-2 border-black text-[11px]">
+                        {isShifaClinic ? (
+                            <ShifaBottomRow
+                                diagnosis={diagnosis}
+                                onDiagnosisChange={setDiagnosis}
+                            />
+                        ) : (
+                            <div className="grid grid-cols-12 border-b-2 border-black text-[11px]">
 
-                            {/* Col 1: Totals summary (Left Column) */}
-                            <div className="col-span-3 border-r-2 border-black p-1.5 space-y-0.5 [&_input]:bg-transparent [&_input]:border-none [&_input]:outline-none [&_input]:text-[10px] [&_input]:w-16 [&_input]:text-right">
-                                <div className="flex justify-between"><b>Total Items :</b> {totalItemsCount}</div>
-                                <div className="flex justify-between items-center"><b>Total No :</b> <input type="text" value={totals.totalNo !== '' ? totals.totalNo : (totalNoCalc > 0 ? totalNoCalc : '')} onChange={(e) => handleTotalChange('totalNo', e.target.value)} placeholder={totalNoCalc > 0 ? String(totalNoCalc) : '0'} /></div>
-                            </div>
+                                {/* Col 1: Totals summary (Left Column) */}
+                                <div className="col-span-3 border-r-2 border-black p-1.5 space-y-0.5 [&_input]:bg-transparent [&_input]:border-none [&_input]:outline-none [&_input]:text-[10px] [&_input]:w-16 [&_input]:text-right">
+                                    <div className="flex justify-between"><b>Total Items :</b> {totalItemsCount}</div>
+                                    <div className="flex justify-between items-center"><b>Total No :</b> <input type="text" value={totals.totalNo !== '' ? totals.totalNo : (totalNoCalc > 0 ? totalNoCalc : '')} onChange={(e) => handleTotalChange('totalNo', e.target.value)} placeholder={totalNoCalc > 0 ? String(totalNoCalc) : '0'} /></div>
+                                </div>
 
-                            {/* Col 2: GST Tax Breakdown Table & Seal Area (Center Column) */}
-                            <div className="col-span-5 border-r-2 border-black flex flex-col justify-between">
-                                {/* Top: GST Tax Breakdown Table */}
-                                <div className="p-1 text-[10px] border-b border-black">
-                                    <table className="w-full text-center border-collapse">
-                                        <thead>
-                                            <tr className="border-b border-gray-400 font-bold">
-                                                <th className="py-0.5">GST%</th>
-                                                <th className="py-0.5">Taxable Amt.</th>
-                                                <th className="py-0.5">CGST Amt</th>
-                                                <th className="py-0.5">SGST Amt</th>
-                                                <th className="py-0.5">IGST Amt</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-gray-200 font-mono text-[9px]">
-                                            {gstBreakdown.rows.map(row => (
-                                                <tr key={row.rate} className="bg-gray-50 font-bold">
-                                                    <td className="font-sans font-bold">{row.rate}</td>
-                                                    <td>{row.taxable}</td>
-                                                    <td>{row.cgst}</td>
-                                                    <td>{row.sgst}</td>
-                                                    <td>{row.igst}</td>
+                                {/* Col 2: GST Tax Breakdown Table & Seal Area (Center Column) */}
+                                <div className="col-span-5 border-r-2 border-black flex flex-col justify-between">
+                                    {/* Top: GST Tax Breakdown Table */}
+                                    <div className="p-1 text-[10px] border-b border-black">
+                                        <table className="w-full text-center border-collapse">
+                                            <thead>
+                                                <tr className="border-b border-gray-400 font-bold">
+                                                    <th className="py-0.5">GST%</th>
+                                                    <th className="py-0.5">Taxable Amt.</th>
+                                                    <th className="py-0.5">CGST Amt</th>
+                                                    <th className="py-0.5">SGST Amt</th>
+                                                    <th className="py-0.5">IGST Amt</th>
                                                 </tr>
-                                            ))}
-                                        </tbody>
-                                        <tfoot>
-                                            <tr className="border-t border-black font-bold font-mono">
-                                                <td className="font-sans">Total</td>
-                                                <td>{gstBreakdown.totalTaxable}</td>
-                                                <td>{gstBreakdown.totalCgst}</td>
-                                                <td>{gstBreakdown.totalSgst}</td>
-                                                <td>{gstBreakdown.totalIgst}</td>
-                                            </tr>
-                                        </tfoot>
-                                    </table>
-                                </div>
+                                            </thead>
+                                            <tbody className="divide-y divide-gray-200 font-mono text-[9px]">
+                                                {gstBreakdown.rows.map(row => (
+                                                    <tr key={row.rate} className="bg-gray-50 font-bold">
+                                                        <td className="font-sans font-bold">{row.rate}</td>
+                                                        <td>{row.taxable}</td>
+                                                        <td>{row.cgst}</td>
+                                                        <td>{row.sgst}</td>
+                                                        <td>{row.igst}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                            <tfoot>
+                                                <tr className="border-t border-black font-bold font-mono">
+                                                    <td className="font-sans">Total</td>
+                                                    <td>{gstBreakdown.totalTaxable}</td>
+                                                    <td>{gstBreakdown.totalCgst}</td>
+                                                    <td>{gstBreakdown.totalSgst}</td>
+                                                    <td>{gstBreakdown.totalIgst}</td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
 
-                                {/* Bottom: Seal Area */}
-                                <div className="p-1 flex flex-col items-center justify-center relative group min-h-[90px] flex-1">
-                                    <div className="w-full h-full flex flex-wrap items-center justify-center gap-4 relative">
-                                        {selectedSeals.length === 0 && (
-                                            <span className="text-[10px] text-gray-300 text-center no-print absolute">Seal Area</span>
-                                        )}
-                                        {selectedSeals.map((seal, index) => {
-                                            const rotation = index % 2 === 0 ? '-rotate-3' : 'rotate-2';
-                                            return (
-                                                <div key={index} className="relative group/seal">
-                                                    <img src={seal} alt="Seal" className={`max-w-[150px] max-h-24 object-contain mix-blend-multiply opacity-85 ${rotation}`} />
-                                                    <button onClick={(e) => { e.stopPropagation(); setSelectedSeals(prev => prev.filter((_, i) => i !== index)); }} className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-100 no-print transition-opacity shadow-md z-50" title="Remove Seal"><FiX size={10} /></button>
-                                                </div>
-                                            )
-                                        })}
-                                    </div>
-                                    <div className={`no-print absolute ${selectedSeals.length > 0 ? 'bottom-1 right-2' : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'} z-50`}>
-                                        {(() => {
-                                            let sealsArray = business?.seals || resolvedFullData?.business?.seals;
-                                            if (typeof sealsArray === 'string') {
-                                                try { sealsArray = JSON.parse(sealsArray); } catch (e) { sealsArray = []; }
-                                            }
-                                            const hasBusinessSeals = (Array.isArray(sealsArray) && sealsArray.length > 0) || business?.seal || resolvedFullData?.business?.seal;
-                                            if (hasBusinessSeals) {
-                                                return (
-                                                    <div className="relative">
-                                                        <button
-                                                            type="button"
-                                                            className="inline-flex items-center gap-1 text-[10px] text-indigo-600 hover:text-indigo-800 font-bold bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded cursor-pointer whitespace-nowrap shadow-xs border border-indigo-200 transition-colors"
-                                                            onClick={(e) => { e.stopPropagation(); setIsSealDropdownOpen(true); }}
-                                                            title={selectedSeals.length > 0 ? "Change Seal" : "Add Seal"}
-                                                        >
-                                                            {selectedSeals.length > 0 ? (
-                                                                <>
-                                                                    <FiEdit2 size={11} /> Change Seal
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <FiPlus size={11} /> Add Seal
-                                                                </>
-                                                            )}
-                                                        </button>
-                                                    </div>
-                                                );
-                                            } else {
-                                                return selectedSeals.length === 0 ? <span className="text-[10px] text-gray-400 text-center block w-full mt-2 whitespace-nowrap">No seals in profile</span> : null;
-                                            }
-                                        })()}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Col 3: Final Financials & Sign (Right Column) */}
-                            <div className="col-span-4 flex flex-col justify-between text-[11px]">
-                                <div className="p-1.5 space-y-0.5 font-mono [&_input]:bg-transparent [&_input]:border-none [&_input]:outline-none [&_input]:text-[11px] [&_input]:w-20 [&_input]:text-right">
-                                    <div className="flex justify-between font-sans items-center"><span>Gross Amt</span><input type="text" className="font-mono font-bold" value={totals.manualGrossAmt !== undefined ? totals.grossAmt : ((totalGrossCalc - gstVal) > 0 ? (totalGrossCalc - gstVal).toFixed(2) : '')} onChange={(e) => { handleTotalChange('grossAmt', e.target.value); setTotals(prev => ({ ...prev, manualGrossAmt: e.target.value })); }} placeholder="0.00" /></div>
-                                    <div className="flex justify-between font-sans items-center"><span>Dis Amt</span><input type="text" value={totals.disAmt} onChange={(e) => handleTotalChange('disAmt', e.target.value)} placeholder="0.00" /></div>
-                                    <div className="flex justify-between font-sans items-center"><span>Addl Chg</span><input type="text" value={totals.addlChg} onChange={(e) => handleTotalChange('addlChg', e.target.value)} placeholder="0.00" /></div>
-                                    <div className="flex justify-between font-sans items-center"><span>GST Amt</span><input type="text" className="font-mono" value={totals.totalGst !== '' ? totals.totalGst : (totalGstCalc > 0 ? totalGstCalc.toFixed(2) : '')} onChange={(e) => handleTotalChange('totalGst', e.target.value)} placeholder="0.00" /></div>
-                                    <div className="flex justify-between font-sans items-center"><span>R.off</span><input type="text" value={totals.rOff} onChange={(e) => handleTotalChange('rOff', e.target.value)} placeholder="0.00" /></div>
-                                </div>
-                                <div className="bg-white text-black border-y-2 border-black font-black text-sm px-2.5 py-1.5 flex justify-between items-center tracking-wide">
-                                    <span className="whitespace-nowrap">Grand Total</span>
-                                    <input type="text" className="font-mono text-right bg-transparent border-none outline-none w-28" value={totals.manualGrandTotal !== undefined && totals.manualGrandTotal !== '' ? totals.manualGrandTotal : (grossVal > 0 || disVal > 0 || addlVal > 0 || roffVal !== 0 || gstVal > 0 ? computedGrandTotal : '0.00')} onChange={(e) => handleTotalChange('grandTotal', e.target.value)} placeholder="0.00" />
-                                </div>
-                                <div className="p-1.5 text-[10px] space-y-0.5">
-                                    <div className="text-left">
-                                        <b>For : {business.name}</b>
-                                    </div>
-                                    <div className="text-right">
-                                        <div className="inline-flex flex-col items-center">
-                                            {resolvedSignatures.length > 1 && (
-                                                <div className="flex items-center justify-end gap-1 mb-1 no-print">
-                                                    <span className="text-[9px] text-gray-400">Sig:</span>
-                                                    {resolvedSignatures.map((_, sIdx) => (
-                                                        <button
-                                                            key={sIdx}
-                                                            type="button"
-                                                            onClick={(e) => { e.stopPropagation(); setSelectedSignatureIndex(sIdx); }}
-                                                            className={`px-1.5 py-0.2 rounded text-[9px] font-semibold border transition-all ${(selectedSignatureIndex || 0) === sIdx
-                                                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                                                                : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
-                                                                }`}
-                                                            title={`Select Signature ${sIdx + 1}`}
-                                                        >
-                                                            {sIdx + 1}
-                                                        </button>
-                                                    ))}
-                                                </div>
+                                    {/* Bottom: Seal Area */}
+                                    <div className="p-1 flex flex-col items-center justify-center relative group min-h-[90px] flex-1">
+                                        <div className="w-full h-full flex flex-wrap items-center justify-center gap-4 relative">
+                                            {selectedSeals.length === 0 && (
+                                                <span className="text-[10px] text-gray-300 text-center no-print absolute">Seal Area</span>
                                             )}
-                                            <div className="inline-flex flex-col items-center">
-                                                {(() => {
-                                                    let currentSig = resolvedSignatures.length > 0 ? (resolvedSignatures[selectedSignatureIndex] || resolvedSignatures[0]) : null;
-
-                                                    if (!currentSig) {
-                                                        let sealsArray = business?.seals;
-                                                        if (typeof sealsArray === 'string') {
-                                                            try { sealsArray = JSON.parse(sealsArray); } catch (e) { sealsArray = []; }
-                                                        }
-                                                        if (Array.isArray(sealsArray) && sealsArray.length > 0 && sealsArray[0]) {
-                                                            currentSig = sealsArray[0];
-                                                        } else if (business?.seal) {
-                                                            currentSig = business.seal;
-                                                        } else if (template?.signatureImage) {
-                                                            currentSig = template.signatureImage;
-                                                        }
-                                                    }
-
-                                                    return currentSig ? (
-                                                        <div className="flex justify-center py-1">
-                                                            <img src={currentSig} alt="Signature / Seal" className="h-16 max-w-[180px] object-contain" />
+                                            {selectedSeals.map((seal, index) => {
+                                                const rotation = index % 2 === 0 ? '-rotate-3' : 'rotate-2';
+                                                return (
+                                                    <div key={index} className="relative group/seal">
+                                                        <img src={seal} alt="Seal" className={`max-w-[150px] max-h-24 object-contain mix-blend-multiply opacity-85 ${rotation}`} />
+                                                        <button onClick={(e) => { e.stopPropagation(); setSelectedSeals(prev => prev.filter((_, i) => i !== index)); }} className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-100 no-print transition-opacity shadow-md z-50" title="Remove Seal"><FiX size={10} /></button>
+                                                    </div>
+                                                )
+                                            })}
+                                        </div>
+                                        <div className={`no-print absolute ${selectedSeals.length > 0 ? 'bottom-1 right-2' : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'} z-50`}>
+                                            {(() => {
+                                                let sealsArray = business?.seals || resolvedFullData?.business?.seals;
+                                                if (typeof sealsArray === 'string') {
+                                                    try { sealsArray = JSON.parse(sealsArray); } catch (e) { sealsArray = []; }
+                                                }
+                                                const hasBusinessSeals = (Array.isArray(sealsArray) && sealsArray.length > 0) || business?.seal || resolvedFullData?.business?.seal;
+                                                if (hasBusinessSeals) {
+                                                    return (
+                                                        <div className="relative">
+                                                            <button
+                                                                type="button"
+                                                                className="inline-flex items-center gap-1 text-[10px] text-indigo-600 hover:text-indigo-800 font-bold bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded cursor-pointer whitespace-nowrap shadow-xs border border-indigo-200 transition-colors"
+                                                                onClick={(e) => { e.stopPropagation(); setIsSealDropdownOpen(true); }}
+                                                                title={selectedSeals.length > 0 ? "Change Seal" : "Add Seal"}
+                                                            >
+                                                                {selectedSeals.length > 0 ? (
+                                                                    <>
+                                                                        <FiEdit2 size={11} /> Change Seal
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <FiPlus size={11} /> Add Seal
+                                                                    </>
+                                                                )}
+                                                            </button>
                                                         </div>
-                                                    ) : (
-                                                        <div className="h-6"></div>
                                                     );
-                                                })()}
-                                                <b className="border-t border-black px-2 pt-0.5 inline-block text-center">Authorised Signatory</b>
+                                                } else {
+                                                    return selectedSeals.length === 0 ? <span className="text-[10px] text-gray-400 text-center block w-full mt-2 whitespace-nowrap">No seals in profile</span> : null;
+                                                }
+                                            })()}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Col 3: Final Financials & Sign (Right Column) */}
+                                <div className="col-span-4 flex flex-col justify-between text-[11px]">
+                                    <div className="p-1.5 space-y-0.5 font-mono [&_input]:bg-transparent [&_input]:border-none [&_input]:outline-none [&_input]:text-[11px] [&_input]:w-20 [&_input]:text-right">
+                                        <div className="flex justify-between font-sans items-center"><span>Gross Amt</span><input type="text" className="font-mono font-bold" value={totals.manualGrossAmt !== undefined ? totals.grossAmt : ((totalGrossCalc - gstVal) > 0 ? (totalGrossCalc - gstVal).toFixed(2) : '')} onChange={(e) => { handleTotalChange('grossAmt', e.target.value); setTotals(prev => ({ ...prev, manualGrossAmt: e.target.value })); }} placeholder="0.00" /></div>
+                                        <div className="flex justify-between font-sans items-center"><span>Dis Amt</span><input type="text" value={totals.disAmt} onChange={(e) => handleTotalChange('disAmt', e.target.value)} placeholder="0.00" /></div>
+                                        <div className="flex justify-between font-sans items-center"><span>Addl Chg</span><input type="text" value={totals.addlChg} onChange={(e) => handleTotalChange('addlChg', e.target.value)} placeholder="0.00" /></div>
+                                        <div className="flex justify-between font-sans items-center"><span>GST Amt</span><input type="text" className="font-mono" value={totals.totalGst !== '' ? totals.totalGst : (totalGstCalc > 0 ? totalGstCalc.toFixed(2) : '')} onChange={(e) => handleTotalChange('totalGst', e.target.value)} placeholder="0.00" /></div>
+                                        <div className="flex justify-between font-sans items-center"><span>R.off</span><input type="text" value={totals.rOff} onChange={(e) => handleTotalChange('rOff', e.target.value)} placeholder="0.00" /></div>
+                                    </div>
+                                    <div className="bg-white text-black border-y-2 border-black font-black text-sm px-2.5 py-1.5 flex justify-between items-center tracking-wide">
+                                        <span className="whitespace-nowrap">Grand Total</span>
+                                        <input type="text" className="font-mono text-right bg-transparent border-none outline-none w-28" value={totals.manualGrandTotal !== undefined && totals.manualGrandTotal !== '' ? totals.manualGrandTotal : (grossVal > 0 || disVal > 0 || addlVal > 0 || roffVal !== 0 || gstVal > 0 ? computedGrandTotal : '0.00')} onChange={(e) => handleTotalChange('grandTotal', e.target.value)} placeholder="0.00" />
+                                    </div>
+                                    <div className="p-1.5 text-[10px] space-y-0.5">
+                                        <div className="text-left">
+                                            <b>For : {business.name}</b>
+                                        </div>
+                                        <div className="text-right">
+                                            <div className="inline-flex flex-col items-center">
+                                                {resolvedSignatures.length > 1 && (
+                                                    <div className="flex items-center justify-end gap-1 mb-1 no-print">
+                                                        <span className="text-[9px] text-gray-400">Sig:</span>
+                                                        {resolvedSignatures.map((_, sIdx) => (
+                                                            <button
+                                                                key={sIdx}
+                                                                type="button"
+                                                                onClick={(e) => { e.stopPropagation(); setSelectedSignatureIndex(sIdx); }}
+                                                                className={`px-1.5 py-0.2 rounded text-[9px] font-semibold border transition-all ${(selectedSignatureIndex || 0) === sIdx
+                                                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                                                    : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
+                                                                    }`}
+                                                                title={`Select Signature ${sIdx + 1}`}
+                                                            >
+                                                                {sIdx + 1}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                <div className="inline-flex flex-col items-center">
+                                                    {(() => {
+                                                        let currentSig = resolvedSignatures.length > 0 ? (resolvedSignatures[selectedSignatureIndex] || resolvedSignatures[0]) : null;
+
+                                                        if (!currentSig) {
+                                                            let sealsArray = business?.seals;
+                                                            if (typeof sealsArray === 'string') {
+                                                                try { sealsArray = JSON.parse(sealsArray); } catch (e) { sealsArray = []; }
+                                                            }
+                                                            if (Array.isArray(sealsArray) && sealsArray.length > 0 && sealsArray[0]) {
+                                                                currentSig = sealsArray[0];
+                                                            } else if (business?.seal) {
+                                                                currentSig = business.seal;
+                                                            } else if (template?.signatureImage) {
+                                                                currentSig = template.signatureImage;
+                                                            }
+                                                        }
+
+                                                        return currentSig ? (
+                                                            <div className="flex justify-center py-1">
+                                                                <img src={currentSig} alt="Signature / Seal" className="h-16 max-w-[180px] object-contain" />
+                                                            </div>
+                                                        ) : (
+                                                            <div className="h-6"></div>
+                                                        );
+                                                    })()}
+                                                    <b className="border-t border-black px-2 pt-0.5 inline-block text-center">Authorised Signatory</b>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
+                        )}
 
 
 

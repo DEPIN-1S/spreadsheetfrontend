@@ -24,6 +24,7 @@ import Ledger from "./Pages/Ledger";
 import InvoiceGenerator from "./Pages/InvoiceGenerator";
 import BusinessDetails from "./Pages/BusinessDetails";
 import FreelanceInvoices from "./Pages/FreelanceInvoices";
+import ShifaClinicInvoices from "./Pages/ShifaClinicInvoices";
 import Notifications from "./Pages/Notifications";
 import { ClipboardProvider } from "./context/ClipboardContext";
 
@@ -173,6 +174,9 @@ function App() {
                     )}
                     {activePath === "/invoice-generator/freelance" && (
                         <FreelanceInvoices setMobileOpen={setMobileOpen} setActivePath={setActivePath} />
+                    )}
+                    {activePath === "/invoice-generator/shifa-clinic" && (
+                        <ShifaClinicInvoices setMobileOpen={setMobileOpen} setActivePath={setActivePath} />
                     )}
                     {activePath === "/business-details" && (
                         <BusinessDetails business={currentBusiness} setActivePath={setActivePath} setMobileOpen={setMobileOpen} setCurrentBusiness={setCurrentBusiness} />

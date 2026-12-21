@@ -11,9 +11,9 @@ const navItems = [
     { name: "Users", icon: FiUsers, path: "/users" },
     { name: "Messages", icon: PiPaperPlaneTiltBold, path: "/messages" },
     { name: "Audit Logs", icon: FiActivity, path: "/audit" },
-    { 
-        name: "Inventory", 
-        icon: FiBox, 
+    {
+        name: "Inventory",
+        icon: FiBox,
         path: "/inventory",
         subItems: [
             { name: "Inventory files", path: "/inventory/files" },
@@ -25,13 +25,14 @@ const navItems = [
             { name: "Ledger", path: "/inventory/ledger" }
         ]
     },
-    { 
-        name: "Invoice Generator", 
-        icon: FiFileText, 
+    {
+        name: "Invoice Generator",
+        icon: FiFileText,
         path: "/invoice-generator",
         subItems: [
             { name: "Business Invoices", path: "/invoice-generator" },
-            { name: "Personal Invoices", path: "/invoice-generator/freelance" }
+            { name: "Personal Invoices", path: "/invoice-generator/freelance" },
+            { name: "Shifa Clinic", path: "/invoice-generator/shifa-clinic" }
         ]
     },
 ];
@@ -133,98 +134,99 @@ export default function Sidebar({ isCollapsed, toggleCollapse, mobileOpen, setMo
 
                         {navItems
                             .filter(item => {
-                                const isSuperOrAdmin = user?.role === 'admin' || user?.role === 'superadmin';
-                                const isSuperadmin = user?.role === 'superadmin';
+                                const isSuperAdmin = user?.role === 'superadmin' || user?.role === 'super_admin';
+                                const isSuperOrAdmin = user?.role === 'admin' || isSuperAdmin;
                                 if (item.name === "Users" && !isSuperOrAdmin) {
                                     return false;
                                 }
-                                if (item.name === "Audit Logs" && !isSuperadmin) {
+                                if (item.name === "Audit Logs" && !isSuperAdmin) {
                                     return false;
                                 }
                                 return true;
                             })
                             .map((item) => {
-                            const isSuperOrAdmin = user?.role === 'admin' || user?.role === 'superadmin';
-                                                        const visibleSubItems = item.subItems ? item.subItems.filter(subItem => {
-                                if ((subItem.name === "Downloads" || subItem.name === "Ledger") && !isSuperOrAdmin) {
-                                    return false;
-                                }
-                                if (subItem.name === "Personal Invoices" && user?.role !== 'superadmin') {
-                                    return false;
-                                }
-                                return true;
-                            }) : null;
+                                const isSuperAdmin = user?.role === 'superadmin' || user?.role === 'super_admin';
+                                const isSuperOrAdmin = user?.role === 'admin' || isSuperAdmin;
+                                const visibleSubItems = item.subItems ? item.subItems.filter(subItem => {
+                                    if ((subItem.name === "Downloads" || subItem.name === "Ledger" || subItem.name === "Shifa Clinic") && !isSuperOrAdmin) {
+                                        return false;
+                                    }
+                                    if (subItem.name === "Personal Invoices" && !isSuperAdmin) {
+                                        return false;
+                                    }
+                                    return true;
+                                }) : null;
 
-                            const hasSubItems = visibleSubItems && visibleSubItems.length > 0;
-                            const isExactActive = activePath === item.path && !hasSubItems;
-                            const isSubActive = visibleSubItems && visibleSubItems.some(sub => activePath === sub.path);
-                            const isActive = isExactActive || isSubActive;
-                            const isExpanded = expandedMenu === item.name;
-                            
-                            return (
-                                <div key={item.name} className="space-y-1">
-                                    <button
-                                        onClick={() => handleItemClick(item)}
-                                        title={isCollapsed ? item.name : ""}
-                                        className={`w-full flex items-center justify-between p-3 rounded-lg transition-all duration-200 group cursor-pointer
+                                const hasSubItems = visibleSubItems && visibleSubItems.length > 0;
+                                const isExactActive = activePath === item.path && !hasSubItems;
+                                const isSubActive = visibleSubItems && visibleSubItems.some(sub => activePath === sub.path);
+                                const isActive = isExactActive || isSubActive;
+                                const isExpanded = expandedMenu === item.name;
+
+                                return (
+                                    <div key={item.name} className="space-y-1">
+                                        <button
+                                            onClick={() => handleItemClick(item)}
+                                            title={isCollapsed ? item.name : ""}
+                                            className={`w-full flex items-center justify-between p-3 rounded-lg transition-all duration-200 group cursor-pointer
                                             ${isExactActive
-                                                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-900/30"
-                                                : isSubActive
-                                                    ? "bg-white/5 text-indigo-400 border border-white/5"
-                                                    : "text-gray-400 hover:bg-white/5 hover:text-white"}
+                                                    ? "bg-indigo-600 text-white shadow-lg shadow-indigo-900/30"
+                                                    : isSubActive
+                                                        ? "bg-white/5 text-indigo-400 border border-white/5"
+                                                        : "text-gray-400 hover:bg-white/5 hover:text-white"}
                                             ${isCollapsed ? "justify-center px-2" : "gap-3"}
                                         `}
-                                    >
-                                        <div className={`flex items-center ${isCollapsed ? "justify-center" : "gap-3"}`}>
-                                            <item.icon size={20} className={`shrink-0 ${isActive ? "text-indigo-400" : "group-hover:text-white"}`} />
-                                            <span className={`font-medium whitespace-nowrap transition-all duration-300 ${isCollapsed ? "w-0 opacity-0 hidden" : "w-auto opacity-100"}`}>
-                                                {item.name}
-                                            </span>
-                                        </div>
-                                        {!isCollapsed && hasSubItems && (
-                                            <span className="text-gray-400 group-hover:text-white transition-colors">
-                                                {isExpanded ? <FiChevronDown size={16} /> : <FiChevronRight size={16} />}
-                                            </span>
-                                        )}
-                                    </button>
-                                    
-                                    {hasSubItems && isExpanded && !isCollapsed && (
-                                        <div className="relative pl-5 ml-6 py-1 space-y-1.5 animate-in slide-in-from-top-2 duration-200">
-                                            {/* Vertical line indicator */}
-                                            <div className="absolute left-0 top-0 bottom-0 w-[1.5px] bg-white/10 rounded-full" />
-                                            
-                                            {visibleSubItems.map((subItem) => {
-                                                const isSubItemActive = activePath === subItem.path;
-                                                return (
-                                                    <button
-                                                        key={subItem.name}
-                                                        onClick={() => setActivePath(subItem.path)}
-                                                        className={`w-full flex items-center gap-3 py-2 px-3 rounded-lg text-xs transition-all duration-200 cursor-pointer group/sub relative
+                                        >
+                                            <div className={`flex items-center ${isCollapsed ? "justify-center" : "gap-3"}`}>
+                                                <item.icon size={20} className={`shrink-0 ${isActive ? "text-indigo-400" : "group-hover:text-white"}`} />
+                                                <span className={`font-medium whitespace-nowrap transition-all duration-300 ${isCollapsed ? "w-0 opacity-0 hidden" : "w-auto opacity-100"}`}>
+                                                    {item.name}
+                                                </span>
+                                            </div>
+                                            {!isCollapsed && hasSubItems && (
+                                                <span className="text-gray-400 group-hover:text-white transition-colors">
+                                                    {isExpanded ? <FiChevronDown size={16} /> : <FiChevronRight size={16} />}
+                                                </span>
+                                            )}
+                                        </button>
+
+                                        {hasSubItems && isExpanded && !isCollapsed && (
+                                            <div className="relative pl-5 ml-6 py-1 space-y-1.5 animate-in slide-in-from-top-2 duration-200">
+                                                {/* Vertical line indicator */}
+                                                <div className="absolute left-0 top-0 bottom-0 w-[1.5px] bg-white/10 rounded-full" />
+
+                                                {visibleSubItems.map((subItem) => {
+                                                    const isSubItemActive = activePath === subItem.path;
+                                                    return (
+                                                        <button
+                                                            key={subItem.name}
+                                                            onClick={() => setActivePath(subItem.path)}
+                                                            className={`w-full flex items-center gap-3 py-2 px-3 rounded-lg text-xs transition-all duration-200 cursor-pointer group/sub relative
                                                             ${isSubItemActive
-                                                                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-900/30 font-semibold"
-                                                                : "text-gray-400 hover:text-white hover:bg-white/5"}
+                                                                    ? "bg-indigo-600 text-white shadow-lg shadow-indigo-900/30 font-semibold"
+                                                                    : "text-gray-400 hover:text-white hover:bg-white/5"}
                                                         `}
-                                                    >
-                                                        {/* Dot connector */}
-                                                        <span className={`w-1.5 h-1.5 rounded-full transition-all duration-300 shrink-0
-                                                            ${isSubItemActive 
-                                                                ? "bg-white ring-4 ring-white/20 scale-110" 
-                                                                : "bg-gray-600 group-hover/sub:bg-white"}
+                                                        >
+                                                            {/* Dot connector */}
+                                                            <span className={`w-1.5 h-1.5 rounded-full transition-all duration-300 shrink-0
+                                                            ${isSubItemActive
+                                                                    ? "bg-white ring-4 ring-white/20 scale-110"
+                                                                    : "bg-gray-600 group-hover/sub:bg-white"}
                                                          `} />
-                                                        
-                                                        {/* Text with slight offset translation */}
-                                                        <span className="whitespace-nowrap transition-transform duration-200 group-hover/sub:translate-x-0.5">
-                                                            {subItem.name}
-                                                        </span>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    
+
+                                                            {/* Text with slight offset translation */}
+                                                            <span className="whitespace-nowrap transition-transform duration-200 group-hover/sub:translate-x-0.5">
+                                                                {subItem.name}
+                                                            </span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+
                         {/* Notifications in the scrollable section */}
                         {user && user.role !== 'admin' && (
                             <div className="pt-1">
@@ -262,10 +264,10 @@ export default function Sidebar({ isCollapsed, toggleCollapse, mobileOpen, setMo
                 </div>
             </aside>
 
-            <LogoutModal 
-                isOpen={showLogoutPrompt} 
-                onClose={() => setShowLogoutPrompt(false)} 
-                onConfirm={performLogout} 
+            <LogoutModal
+                isOpen={showLogoutPrompt}
+                onClose={() => setShowLogoutPrompt(false)}
+                onConfirm={performLogout}
             />
         </>
     );
@@ -277,7 +279,7 @@ const LogoutModal = ({ isOpen, onClose, onConfirm }) => {
     return (
         <div className="fixed inset-0 z-100 flex items-center justify-center p-4">
             {/* Glass Backdrop */}
-            <div 
+            <div
                 className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-all duration-300"
                 onClick={onClose}
             ></div>
@@ -317,7 +319,7 @@ const LogoutModal = ({ isOpen, onClose, onConfirm }) => {
                     </div>
                 </div>
 
-                <button 
+                <button
                     onClick={onClose}
                     className="absolute top-4 right-4 text-gray-500 hover:text-white transition-colors"
                 >

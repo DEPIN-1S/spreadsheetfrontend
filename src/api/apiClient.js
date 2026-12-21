@@ -142,20 +142,29 @@ export const businessApi = {
     listParties: (businessId, page = 1, limit = 10, search = '') => apiClient.get(`/business/${businessId}/parties?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}&t=${Date.now()}`),
     addParty: (businessId, data) => apiClient.post(`/business/${businessId}/parties`, data),
     deleteParty: (businessId, partyId) => apiClient.delete(`/business/${businessId}/parties/${partyId}`),
-    
+
     // Templates
     getTemplates: (businessId) => apiClient.get(`/templates/business/${businessId}`),
     createTemplate: (data) => apiClient.post(`/templates`, data),
     updateTemplate: (templateId, data) => apiClient.put(`/templates/${templateId}`, data),
     deleteTemplate: (templateId) => apiClient.delete(`/templates/${templateId}`),
-    
-       // Saved Invoices
+
+    // Saved Invoices
     saveInvoice: (businessId, data) => apiClient.post(`/business/${businessId}/invoices`, data),
     updateSavedInvoice: (businessId, invoiceId, data) => apiClient.put(`/business/${businessId}/invoices/${invoiceId}`, data),
     toggleSavedInvoiceCb: (businessId, invoiceId, isCb) => apiClient.patch(`/business/${businessId}/invoices/${invoiceId}/toggle-cb`, { isCb }),
+    toggleSavedInvoiceSe: (businessId, invoiceId, isSe, duplicateInvoice) => apiClient.patch(`/business/${businessId}/invoices/${invoiceId}/toggle-se`, {
+        isSe,
+        ...(duplicateInvoice ? { duplicateInvoice } : {})
+    }),
     getSavedInvoices: (businessId) => apiClient.get(`/business/${businessId}/invoices`),
     deleteSavedInvoice: (businessId, invoiceId) => apiClient.delete(`/business/${businessId}/invoices/${invoiceId}`),
-    clearSavedInvoices: (businessId) => apiClient.delete(`/business/${businessId}/invoices`)
+    clearSavedInvoices: (businessId) => apiClient.delete(`/business/${businessId}/invoices`),
+
+    // SE / Shifa Clinic Duplicate Invoices
+    getSeInvoices: () => apiClient.get('/se-invoices'),
+    updateSeInvoice: (seInvoiceId, data) => apiClient.put(`/se-invoices/${seInvoiceId}`, data),
+    deleteSeInvoice: (seInvoiceId) => apiClient.delete(`/se-invoices/${seInvoiceId}`)
 };
 
 export const freelanceApi = {
@@ -170,7 +179,7 @@ export const freelanceApi = {
     createTemplate: (data) => apiClient.post('/freelance/templates', data),
     updateTemplate: (templateId, data) => apiClient.put(`/freelance/templates/${templateId}`, data),
     deleteTemplate: (templateId) => apiClient.delete(`/freelance/templates/${templateId}`),
-    
+
     // Parties
     getParties: (businessId, type) => apiClient.get('/freelance/parties', { params: { ...(businessId ? { businessId } : {}), ...(type ? { type } : {}) } }),
     createParty: (data) => apiClient.post('/freelance/parties', data),
