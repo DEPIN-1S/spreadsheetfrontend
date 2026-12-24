@@ -119,9 +119,10 @@ export function formatSeInvoiceNo(invoiceNo) {
     if (!invoiceNo) return '';
     const trimmed = String(invoiceNo).trim();
     if (!trimmed) return '';
-    if (/^igse-/i.test(trimmed)) return `IGSE-${trimmed.slice(5)}`;
-    if (/^ig-/i.test(trimmed)) return `IGSE-${trimmed.slice(3)}`;
-    return `IGSE-${trimmed}`;
+    if (/^igsc-/i.test(trimmed)) return `IGSC-${trimmed.slice(5)}`;
+    if (/^igse-/i.test(trimmed)) return `IGSC-${trimmed.slice(5)}`;
+    if (/^ig-/i.test(trimmed)) return `IGSC-${trimmed.slice(3)}`;
+    return `IGSC-${trimmed}`;
 }
 
 export function parseInvoiceFullData(inv) {

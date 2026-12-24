@@ -148,14 +148,14 @@ export default function Sidebar({ isCollapsed, toggleCollapse, mobileOpen, setMo
                                 const isSuperAdmin = user?.role === 'superadmin' || user?.role === 'super_admin';
                                 const isSuperOrAdmin = user?.role === 'admin' || isSuperAdmin;
                                 const visibleSubItems = item.subItems ? item.subItems.filter(subItem => {
-                                    if ((subItem.name === "Downloads" || subItem.name === "Ledger" || subItem.name === "Shifa Clinic") && !isSuperOrAdmin) {
-                                        return false;
-                                    }
-                                    if (subItem.name === "Personal Invoices" && !isSuperAdmin) {
-                                        return false;
-                                    }
-                                    return true;
-                                }) : null;
+                                        if ((subItem.name === "Downloads" || subItem.name === "Ledger") && !isSuperOrAdmin) {
+                                            return false;
+                                        }
+                                        if (subItem.name === "Personal Invoices" && !isSuperAdmin) {
+                                            return false;
+                                        }
+                                        return true;
+                                    }) : null;
 
                                 const hasSubItems = visibleSubItems && visibleSubItems.length > 0;
                                 const isExactActive = activePath === item.path && !hasSubItems;

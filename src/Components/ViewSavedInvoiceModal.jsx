@@ -474,7 +474,7 @@ export default function ViewSavedInvoiceModal({ isOpen, onClose, savedInvoice, c
                                 {/* Left Box: Seller */}
                                 <div className={`${isShifaClinic ? 'col-span-6 flex flex-col justify-center border-r' : 'col-span-5 border-r-2'} border-black p-2.5 space-y-1.5`}>
                                     <div className={`flex items-center ${isShifaClinic ? 'gap-1 justify-start' : 'gap-2'} mb-2`}>
-                                        {business?.logo && <img src={business.logo} alt="Logo" className="h-12 object-contain block" />}
+                                        {business?.logo && <img src={business.logo} alt="Logo" className={`${isShifaClinic ? 'h-14' : 'h-12'} object-contain block`} />}
                                         {template?.showBusinessName !== false && (
                                             <span className={isShifaClinic ? 'font-semibold text-2xl leading-none pt-[1px]' : 'font-extrabold text-lg'}>{business?.name}</span>
                                         )}
@@ -497,8 +497,9 @@ export default function ViewSavedInvoiceModal({ isOpen, onClose, savedInvoice, c
                                                 const val = isObj ? item.value : (typeof item === 'string' && item.includes(':') ? item.split(':').slice(1).join(':').trim() : item);
                                                 if (!val && !key) return null;
                                                 const displayKey = key ? (key.trim().endsWith(':') ? key.trim().slice(0, -1).trim() : key.trim()) : '';
+                                                const isShifaAddressLine = isShifaClinic && (String(val || '').toLowerCase().includes('mahadevesharam') || /^(address|data 1)$/i.test(displayKey));
                                                 return (
-                                                    <div key={idx} className="text-[11px] leading-tight text-gray-800">
+                                                    <div key={idx} className={`${isShifaAddressLine ? 'text-[9.5px] whitespace-nowrap' : 'text-[11px]'} leading-tight text-gray-800`}>
                                                         {displayKey ? <b>{displayKey} : </b> : null}
                                                         <span>{val}</span>
                                                     </div>
@@ -507,7 +508,7 @@ export default function ViewSavedInvoiceModal({ isOpen, onClose, savedInvoice, c
                                         })({ business })}
                                         {(!business?.additionalData || business.additionalData.length === 0) && (
                                             <React.Fragment>
-                                                <div className="text-[11px] leading-tight text-gray-900 pt-0.5">
+                                                <div className={`${isShifaClinic ? 'text-[9.5px] whitespace-nowrap' : 'text-[11px]'} leading-tight text-gray-900 pt-0.5`}>
                                                     {isShifaClinic ? 'SH1, Mahadevesharam, Kilimanoor, Thiruvananthapuram - 695601' : 'SH1, Kilimanoor, Thiruvananthapuram, Kerala - 695601'}
                                                 </div>
                                                 <div className="text-[11px] pt-1"><b>Email ID :</b> {isShifaClinic ? 'shifaclinic789@gmail.com' : 'rxpharma27@gmail.com'}</div>

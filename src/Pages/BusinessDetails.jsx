@@ -82,7 +82,7 @@ export default function BusinessDetails({ business, setActivePath, setCurrentBus
     };
 
     const handleToggleSe = async (inv) => {
-        if (!isAdmin || !isRxPharma || !business?.id || !inv?.id) return;
+        if (!isRxPharma || !business?.id || !inv?.id) return;
         if (togglingSeIds[inv.id]) return;
 
         const newSe = !inv.isSe;
@@ -99,9 +99,9 @@ export default function BusinessDetails({ business, setActivePath, setCurrentBus
                 ...(createdSeInv?.id ? { seInvoiceId: createdSeInv.id } : !newSe ? { seInvoiceId: null } : {})
             } : item));
         } catch (err) {
-            console.error("Failed to toggle SE status:", err);
+            console.error("Failed to toggle SC status:", err);
             setRecentInvoices(prev => prev.map(item => item.id === inv.id ? { ...item, isSe: !newSe } : item));
-            alert(err?.response?.data?.message || "Failed to update SE status. Please try again.");
+            alert(err?.response?.data?.message || "Failed to update SC status. Please try again.");
         } finally {
             setTogglingSeIds(prev => {
                 const next = { ...prev };
@@ -123,18 +123,18 @@ export default function BusinessDetails({ business, setActivePath, setCurrentBus
         if (isAdmin && (sortOption === 'cb-newest' || sortOption === 'cb-oldest' || sortOption === 'cb-only')) {
             result = result.filter(inv => isCbTemplateInvoice(inv));
         }
-        if (isAdmin && isRxPharma && (sortOption === 'se-newest' || sortOption === 'se-oldest')) {
-            result = result.filter(inv => Boolean(inv.isSe));
-        }
+            if (isRxPharma && (sortOption === 'se-newest' || sortOption === 'se-oldest')) {
+                result = result.filter(inv => Boolean(inv.isSe));
+            }
 
-        result.sort((a, b) => {
-            const timeA = parseInvoiceTimestamp(a);
-            const timeB = parseInvoiceTimestamp(b);
-            const isNewest = sortOption === 'newest' || sortOption === 'cb-newest' || sortOption === 'cb-only' || sortOption === 'se-newest';
-            return isNewest ? timeB - timeA : timeA - timeB;
-        });
-        return result;
-    }, [recentInvoices, filterMonth, filterDate, sortOption, isAdmin, isRxPharma]);
+            result.sort((a, b) => {
+                const timeA = parseInvoiceTimestamp(a);
+                const timeB = parseInvoiceTimestamp(b);
+                const isNewest = sortOption === 'newest' || sortOption === 'cb-newest' || sortOption === 'cb-only' || sortOption === 'se-newest';
+                return isNewest ? timeB - timeA : timeA - timeB;
+            });
+            return result;
+        }, [recentInvoices, filterMonth, filterDate, sortOption, isAdmin, isRxPharma]);
 
     const totalInvoicePages = Math.max(1, Math.ceil((sortedAndFilteredInvoices?.length || 0) / invoicePageSize));
     const paginatedInvoices = (sortedAndFilteredInvoices || []).slice((invoicePage - 1) * invoicePageSize, invoicePage * invoicePageSize);
@@ -570,12 +570,12 @@ export default function BusinessDetails({ business, setActivePath, setCurrentBus
                                                 <option value="cb-oldest">Only CB Oldest First</option>
                                             </>
                                         )}
-                                        {isAdmin && isRxPharma && (
-                                            <>
-                                                <option value="se-newest">Only SE Newest First</option>
-                                                <option value="se-oldest">Only SE Oldest First</option>
-                                            </>
-                                        )}
+                                            { isRxPharma && (
+                                                <>
+                                                    <option value="se-newest">Only SC Newest First</option>
+                                                    <option value="se-oldest">Only SC Oldest First</option>
+                                                </>
+                                            )}
                                     </select>
                                 </div>
                             </div>
@@ -589,7 +589,7 @@ export default function BusinessDetails({ business, setActivePath, setCurrentBus
                                         <th className="px-6 py-3">Party Name</th>
                                         <th className="px-6 py-3 text-right">Total Amount</th>
                                         {isAdmin && <th className="px-6 py-3 text-center">CB</th>}
-                                        {isAdmin && isRxPharma && <th className="px-6 py-3 text-center">SE</th>}
+                                        {isRxPharma && <th className="px-6 py-3 text-center">SC</th>}
                                         <th className="px-6 py-3 text-right">Actions</th>
                                     </tr>
                                 </thead>
@@ -655,24 +655,24 @@ export default function BusinessDetails({ business, setActivePath, setCurrentBus
                                                         )}
                                                     </td>
                                                 )}
-                                                {isAdmin && isRxPharma && (
-                                                    <td className="px-6 py-4 text-center">
-                                                        <button
-                                                            type="button"
-                                                            disabled={Boolean(togglingSeIds[inv.id])}
-                                                            onClick={() => handleToggleSe(inv)}
-                                                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 disabled:cursor-wait ${inv.isSe ? 'bg-[#14b8a6] hover:bg-[#0d9488]' : 'bg-gray-200 hover:bg-gray-300'
-                                                                }`}
-                                                            title={inv.isSe ? "SE Active: Duplicated to Shifa Clinic (Click to turn OFF)" : "Send to Shifa Clinic (SE) (Click to turn ON)"}
-                                                        >
-                                                            <span className="sr-only">Toggle SE</span>
-                                                            <span
-                                                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${inv.isSe ? 'translate-x-4' : 'translate-x-0'
+                                                    { isRxPharma && (
+                                                        <td className="px-6 py-4 text-center">
+                                                            <button
+                                                                type="button"
+                                                                disabled={Boolean(togglingSeIds[inv.id])}
+                                                                onClick={() => handleToggleSe(inv)}
+                                                                className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 disabled:cursor-wait ${inv.isSe ? 'bg-[#14b8a6] hover:bg-[#0d9488]' : 'bg-gray-200 hover:bg-gray-300'
                                                                     }`}
-                                                            />
-                                                        </button>
-                                                    </td>
-                                                )}
+                                                                title={inv.isSe ? "SC Active: Duplicated to Shifa Clinic (Click to turn OFF)" : "Send to Shifa Clinic (SC) (Click to turn ON)"}
+                                                            >
+                                                                <span className="sr-only">Toggle SC</span>
+                                                                <span
+                                                                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${inv.isSe ? 'translate-x-4' : 'translate-x-0'
+                                                                        }`}
+                                                                />
+                                                            </button>
+                                                        </td>
+                                                    )}
                                                 <td className="px-6 py-4 text-right space-x-2 whitespace-nowrap">
                                                     <button onClick={() => setViewingSavedInvoice(inv)} className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors inline-flex" title="View">
                                                         <FiEye size={16} />
@@ -688,9 +688,9 @@ export default function BusinessDetails({ business, setActivePath, setCurrentBus
                                         );
                                     }) : (
                                         <tr>
-                                            <td colSpan={isAdmin ? (isRxPharma ? 7 : 6) : 5} className="px-6 py-8 text-center text-gray-500">
-                                                No recent invoices saved in this session.
-                                            </td>
+                                                <td colSpan={5 + (isAdmin ? 1 : 0) + (isRxPharma ? 1 : 0)} className="px-6 py-8 text-center text-gray-500">
+                                                    No recent invoices saved in this session.
+                                                </td>
                                         </tr>
                                     )}
                                 </tbody>

@@ -23,11 +23,12 @@ test("isRxPharmaBusiness matches Rx Pharma variants only", () => {
     assert.equal(isRxPharmaBusiness(null), false);
 });
 
-test("formatSeInvoiceNo converts IG-INV-* to IGSE-INV-* cleanly", () => {
-    assert.equal(formatSeInvoiceNo("IG-INV-2026-051"), "IGSE-INV-2026-051");
-    assert.equal(formatSeInvoiceNo("ig-inv-2026-051"), "IGSE-inv-2026-051");
-    assert.equal(formatSeInvoiceNo("IGSE-INV-2026-051"), "IGSE-INV-2026-051");
-    assert.equal(formatSeInvoiceNo("INV-2026-051"), "IGSE-INV-2026-051");
+test("formatSeInvoiceNo converts IG-INV-* and legacy IGSE-INV-* to IGSC-INV-* cleanly", () => {
+    assert.equal(formatSeInvoiceNo("IG-INV-2026-051"), "IGSC-INV-2026-051");
+    assert.equal(formatSeInvoiceNo("ig-inv-2026-051"), "IGSC-inv-2026-051");
+    assert.equal(formatSeInvoiceNo("IGSE-INV-2026-051"), "IGSC-INV-2026-051");
+    assert.equal(formatSeInvoiceNo("IGSC-INV-2026-051"), "IGSC-INV-2026-051");
+    assert.equal(formatSeInvoiceNo("INV-2026-051"), "IGSC-INV-2026-051");
     assert.equal(formatSeInvoiceNo(""), "");
 });
 
@@ -74,7 +75,7 @@ test("buildSeDuplicatePayload preserves template design and strips heavy base64 
     assert.equal(dup.sourceInvoiceId, 42);
     assert.equal(dup.sourceBusinessId, 7);
     assert.equal(dup.sourceBusinessName, "Rx Pharma");
-    assert.equal(dup.invoiceNo, "IGSE-INV-2026-010");
+    assert.equal(dup.invoiceNo, "IGSC-INV-2026-010");
     assert.equal(dup.templateName, "CB");
     assert.equal(dup.paymentMethod, "UPI");
     assert.equal(dup.total, "450.00");
@@ -146,7 +147,7 @@ test("buildInvoiceEditContext resolves template and party from fullData string",
 test("prepareCleanSavedInvoice preserves hideDiagnosis when diagnosis is empty", () => {
     const clean = prepareCleanSavedInvoice(
         {
-            invoiceNo: "IGSE-INV-2026-051",
+            invoiceNo: "IGSC-INV-2026-051",
             fullData: {
                 diagnosis: "",
                 hideDiagnosis: true,

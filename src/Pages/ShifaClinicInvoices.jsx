@@ -42,11 +42,7 @@ const applyShifaBrandToInvoice = (inv) => {
     };
 };
 
-export default function ShifaClinicInvoices({ setMobileOpen, setActivePath }) {
-    const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
-    const isSuperAdmin = currentUser?.role === 'superadmin' || currentUser?.role === 'super_admin';
-    const isAdmin = currentUser?.role === 'admin' || isSuperAdmin;
-
+export default function ShifaClinicInvoices({ setMobileOpen }) {
     const [invoices, setInvoices] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -72,7 +68,6 @@ export default function ShifaClinicInvoices({ setMobileOpen, setActivePath }) {
     const templatesCacheRef = useRef({});
 
     const fetchInvoices = useCallback(async () => {
-        if (!isAdmin) return;
         setLoading(true);
         setLoadError('');
         try {
@@ -92,10 +87,10 @@ export default function ShifaClinicInvoices({ setMobileOpen, setActivePath }) {
         } finally {
             setLoading(false);
         }
-    }, [isAdmin]);
+    }, []);
 
     const ensureSourceAssetsLoaded = useCallback(async (inv, includeTemplates = false) => {
-        if (!isAdmin || !inv) return { sourceBiz: defaultRxBusiness, templates: sourceTemplates };
+        if (!inv) return { sourceBiz: defaultRxBusiness, templates: sourceTemplates };
         try {
             if (!businessesCacheRef.current) {
                 const res = await apiClient.get('/business');
@@ -141,7 +136,7 @@ export default function ShifaClinicInvoices({ setMobileOpen, setActivePath }) {
             console.error('Failed to load source business profile:', err);
             return { sourceBiz: defaultRxBusiness, templates: sourceTemplates };
         }
-    }, [isAdmin, defaultRxBusiness, sourceTemplates]);
+    }, [defaultRxBusiness, sourceTemplates]);
 
     useEffect(() => {
         fetchInvoices();
@@ -227,20 +222,6 @@ export default function ShifaClinicInvoices({ setMobileOpen, setActivePath }) {
         }
     };
 
-    if (!isAdmin) {
-        return (
-            <div className="flex-1 flex flex-col items-center justify-center h-screen bg-gray-50 p-6 text-center">
-                <p className="text-gray-600 font-medium mb-4">You do not have permission to view Shifa Clinic invoices.</p>
-                <button
-                    onClick={() => setActivePath && setActivePath('/invoice-generator')}
-                    className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition-colors"
-                >
-                    Back to Invoice Generator
-                </button>
-            </div>
-        );
-    }
-
     const activeSourceBusiness = resolveSourceBusiness(viewingSavedInvoice || editingInvoice);
 
     return (
@@ -257,7 +238,7 @@ export default function ShifaClinicInvoices({ setMobileOpen, setActivePath }) {
                     <div>
                         <h1 className="text-xl font-bold text-gray-900 tracking-tight">Shifa Clinic</h1>
                         <p className="text-xs text-gray-500 mt-0.5">
-                            SE duplicated invoices from Rx Pharma
+                            SC duplicated invoices from Rx Pharma
                         </p>
                     </div>
                 </div>
@@ -442,7 +423,7 @@ export default function ShifaClinicInvoices({ setMobileOpen, setActivePath }) {
                                                     </div>
                                                     <p className="font-semibold text-gray-800">No invoices in Shifa Clinic yet</p>
                                                     <p className="text-xs text-gray-400 mt-1">
-                                                        Toggle SE ON for an invoice in Rx Pharma to duplicate it here.
+                                                        Toggle SC ON for an invoice in Rx Pharma to duplicate it here.
                                                     </p>
                                                 </div>
                                             </td>
